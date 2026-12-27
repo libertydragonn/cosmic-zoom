@@ -18,7 +18,7 @@
 - 所有天文數值都由 `scripts/` 下的腳本從公開來源擷取，沒有憑記憶或估計填寫。每個來源檔的網址、擷取時間與 SHA-256 都記錄在 `data/sources.json`。
 - 取不到的資料在介面上顯示為「無資料」，並完整列在 [DATA_GAPS.md](DATA_GAPS.md)。
 - 銀河系的旋臂結構與奧爾特雲沒有可用的觀測資料，畫面上的是示意模型，詳見下方「資料處理說明」。
-- `npm run validate` 會把專案的位置計算與 JPL Horizons 星曆比對，結果見「軌道驗證」。
+- `npm run verify` 會依序執行型別檢查、軌道驗證與資料完整性檢查；CI 也會在推送與開 PR 時自動執行這三項檢查。
 
 技術上是純前端 SPA（React Router、three.js、@react-three/fiber），建置結果是靜態檔案。
 
@@ -32,6 +32,9 @@ npm run dev        # 開發伺服器，預設 http://localhost:5173
 npm run build      # 產生靜態檔案到 build/client
 npm run preview    # 在本機預覽建置結果，http://localhost:4173
 npm run typecheck  # 型別檢查
+npm run validate   # 軌道、自轉與探測器驗證（唯讀已提交的 JPL Horizons 快照）
+npm run check:data # 資料完整性檢查（JSON、二進位檔、貼圖與來源雜湊）
+npm run verify     # 依序執行以上三項（與 CI 相同的檢查）
 ```
 
 資料已整理成靜態檔放在專案內（`app/data`、`public/data`），一般使用不需要重新擷取。要重新產生時：
@@ -39,7 +42,7 @@ npm run typecheck  # 型別檢查
 ```bash
 npm run data          # 依序執行所有擷取腳本（有快取就用快取）
 npm run data:refresh  # 忽略快取，全部重新下載
-npm run validate      # 把軌道計算結果與 JPL Horizons 星曆比對
+npm run verify        # 擷取後確認型別、軌道與資料完整性
 ```
 
 ## 操作
@@ -182,15 +185,42 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 
 ### 軌道驗證
 
-`npm run validate` 會把專案實際使用的計算程式與 Horizons 向量星曆比對。2026-11-14 的結果：
+`npm run validate` 會把專案實際使用的計算程式與已提交的 JPL Horizons 參考星曆（`data/validation/horizons/`，387 個快照，擷取於 2026-11-14 至 11-16，與 `data/sources.json` 的雜湊一致）比對。驗證執行時不連網；任一項超出容許誤差、缺值或出現非有限數值，都會以非 0 結束碼失敗。以下是基準結果：
 
-- 八大行星：方向誤差 0.08° 以內。
+- 八大行星：2026-11-14 時方向誤差 0.08° 以內；回推到 1900／2000 年時最壞為土星的 0.151°（方向）、0.125%（距離）。
 - 矮行星與候選：0.04° 以內（接近曆元）；回推到 1900 年時穀神星誤差約 9°。
 - 抽樣的 22 顆衛星：多數在 1° 以內；木衛十一（Carme）約 5°、冥衛三（Hydra）約 2°。回推十年後相位誤差會變大：月球約 12°、土衛一約 20°、木衛十一約 36°。
 
-`node scripts/validate-moons.mjs [衛星英文名…]` 可另外檢查軌道面法向量與面內相位。
+驗證門檻用來偵測回歸，不等於精度保證。目前設定：行星方向誤差 0.25°、距離誤差 0.25%；矮行星與抽樣衛星依日期分級——矮行星 1900 年 10°／2%、2000 年 2.5°／0.5%、2026 年 0.1°／0.1%，抽樣衛星 2000 年 95°／40%、2026 年 7°／3.5%；自轉的經度（×cos 緯度）與緯度差各 0.1°；地球衛星位置誤差 500 km、深空探測器相對誤差 0.03%。數值集中定義在 `scripts/lib/validation.mjs`，CI 會要求全部項目通過。
+
+`node scripts/validate-moons.mjs [衛星英文名…]` 是除錯工具（不在 `npm run validate`／CI 中）：只用已提交的 `state-*.txt` 快照檢查軌道面法向量、面內相位與距離比，涵蓋 21 顆衛星 × 3 個曆元；缺少快照時會直接報錯，不會下載。
 
 `npm run validate` 也會跑 `scripts/validate-rotation.mjs`：用專案的自轉模型算出「從地心看到的星下點經緯度」，與 Horizons 的 ObsSub-LON／ObsSub-LAT 比對。2000、2026、2045 年三個時刻、13 個天體（水星、月球、火星、木星、木衛一、木衛四、土星、土衛八、天王星、海王星、海衛一、冥王星、凱倫）的最大差異為 0.02°。
+
+### 資料完整性檢查
+
+`npm run check:data` 只讀已提交的檔案（不連網、不需要 `data/raw`），任何不一致都會列出檔案／路徑、期望與實際值，並以非 0 結束碼失敗：
+
+- **目錄與交叉參照**：8 顆行星、9 顆矮行星、169 顆衛星（7 個行星系）、23 個有貼圖天體、24 個探測器（13 深空＋11 地球衛星）；ID 唯一，名錄、分檔與計數一致。
+- **軌道與缺漏**：必要數值為有限數、半長軸為正、`0 ≤ e < 1`、週期與平均運動合理；太陽系 16 項、衛星 222 項因來源沒有資料而留 `null` 的欄位，與 `missing` 清單雙向一致，不能漏報，也不能把有值的欄位列成缺漏。
+- **二進位資料**：小天體（12,000＋8,332 筆、每筆 7 欄 Float32）、恆星（11,389 筆、每筆 5 欄 Float32）與探測器軌跡／軌道根數的長度、欄位範圍、時間單調性及非有限值；索引的計數、排序與統計值由二進位資料重算核對；深空軌跡區塊緊密排滿檔案且不重疊。
+- **貼圖與自轉**：貼圖檔都存在、非空，JPEG／PNG 實際尺寸等於 `textures.json`，參照與檔案集合一一對應；每個有貼圖的天體都有自轉模型，週期項長度正確。
+- **來源紀錄**：`data/sources.json` 的網址、擷取時間、bytes 與 SHA-256 格式；387 個已提交的 Horizons 快照與 `validate/` 條目一一對應，大小與 SHA-256 相符。`data/raw` 不進版控，因此 CI 不重新雜湊那些原始下載檔（驗證用快照本身已提供可重現的雜湊檢查）。
+
+## 持續整合（CI）
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) 會在推送到 `main`、開啟或更新 pull request，以及手動觸發 `workflow_dispatch` 時自動執行。三個 job 各自獨立、平行執行；任何一個失敗，該次 CI 就會失敗：
+
+| Job | 指令 | 檢查內容 |
+|---|---|---|
+| TypeScript 型別檢查 | `npm run typecheck` | 先由 React Router 產生路由型別，再執行 `tsc`（`strict`、`noEmit`） |
+| 軌道驗證（JPL Horizons 快照） | `npm run validate` | 以已提交的快照比對行星、矮行星、抽樣衛星、自轉模型與 24 個人造探測器；完全離線，不呼叫 JPL API |
+| 資料完整性檢查 | `npm run check:data` | 核對核心 JSON、衛星／恆星／小天體／探測器二進位檔、貼圖尺寸、來源紀錄與快照雜湊 |
+
+- 工作流程使用 Ubuntu runner 與 Node.js 24.20.0（與本機開發版本一致；專案最低需求為 22.22）。型別與軌道 job 以 `npm ci` 依 `package-lock.json` 安裝相依套件；資料完整性 job 只使用 Node 內建模組，不需要安裝。
+- 軌道驗證的參考星曆固定在儲存庫內，因此 CI 不依賴 JPL Horizons 的網路可用性或速率限制。更新資料或軌道模型時，請在本機執行 `npm run verify` 後再提交。
+- 在本機重現 CI：`npm run verify` 會依序跑完三個檢查，也可以單獨執行 `npm run typecheck`、`npm run validate`、`npm run check:data`。
+- 這個工作流程只做檢查、不部署；Netlify 仍依下方設定自動建置上線。若要在合併 PR 前強制通過，可在 GitHub 的 branch protection／ruleset 將這三個 job 設為 required status checks。
 
 ## 部署（Netlify）
 
@@ -209,12 +239,14 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 ## 專案結構
 
 ```
+.github/workflows/ci.yml  GitHub Actions CI：型別檢查、軌道驗證、資料完整性
 app/
   data/            擷取後的核心資料（打包進程式）
   lib/             軌道計算、天體登錄、相機引擎、狀態
   scene/           3D 場景：分層渲染、各圖層、標籤
   ui/              介面：搜尋、資訊面板、側邊欄、時間控制
 public/data/       按需載入的資料（衛星、小天體、恆星）
-scripts/           資料擷取與驗證腳本
+scripts/           資料擷取、驗證與完整性檢查腳本
 data/sources.json  每個來源檔的網址、擷取時間、雜湊
+data/validation/   已提交的 JPL Horizons 驗證參考快照
 ```
