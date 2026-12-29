@@ -1,6 +1,6 @@
 # 天體尺度探索（Cosmic Zoom）
 
-在瀏覽器裡，從一顆衛星的表面一路連續縮放到整個銀河系的 3D 天體地圖。行星、衛星、小天體和人造探測器都依真實軌道即時運行，所有數值都取自 NASA／JPL 等公開資料。
+在瀏覽器裡，從一顆衛星的表面一路連續縮放到整個銀河系的 3D 天體地圖。行星、衛星、小天體和人造探測器都依真實軌道即時運行，所有數值都取自 NASA／JPL、ESA Gaia 等公開資料。
 
 > An interactive 3D map of the universe (Traditional Chinese UI). Zoom continuously from a moon's surface out to the whole Milky Way. Planets, 169 moons, ~20,000 small bodies and 24 spacecraft move along their real orbits, and every value comes from NASA/JPL and other cited public sources.
 
@@ -10,7 +10,7 @@
 - **會動的太陽系**：8 大行星、9 顆矮行星與候選、169 顆有正式名稱的衛星，以及約兩萬顆小行星與海王星外天體，都依軌道根數即時運行。時間可以暫停、加速到每秒 10 年、倒轉，或回到現在。
 - **真實的表面影像**：23 個天體使用 NASA、USGS、Hubble OPAL 的全球影像，並依 IAU 自轉模型即時轉動，所以月球永遠以正面朝向地球。土星環的透明度由 Voyager 2 的掩星資料算出。
 - **人造探測器**：收錄 13 個深空探測器的完整飛行軌跡，包括航海家 1、2 號、新視野號、帕克太陽探測器、韋伯太空望遠鏡等。另有國際太空站、哈伯太空望遠鏡等 11 顆環繞地球的人造衛星，軌道每天自動更新。多數探測器可以一鍵切換到 NASA Eyes on the Solar System 觀看。
-- **鄰近恆星與銀河系**：11,389 顆肉眼可見或 25 秒差距以內的恆星（HYG 資料庫），外圍是銀河系的示意模型。
+- **鄰近恆星與銀河系**：11,389 顆肉眼可見或 25 秒差距以內的恆星（HYG 資料庫），加上 25–50 pc 的 25,649 顆 Gaia DR3 暗星補充（原型），外圍是銀河系的示意模型。
 - **搜尋與導覽**：輸入中文或英文名稱即可飛往任一天體，也可以依「銀河系 → 太陽系 → 行星 → 衛星」的階層瀏覽。
 
 ## 資料原則
@@ -42,6 +42,7 @@ npm run verify     # 依序執行以上三項（與 CI 相同的檢查）
 ```bash
 npm run data          # 依序執行所有擷取腳本（有快取就用快取）
 npm run data:refresh  # 忽略快取，全部重新下載
+npm run data:gaia     # 只處理 Gaia DR3 近鄰星補充層（有快取就用快取；--force 可重查）
 npm run verify        # 擷取後確認型別、軌道與資料完整性
 ```
 
@@ -75,7 +76,7 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
    | 圖層 | 單位 | 內容 |
    |---|---|---|
    | 銀河系 | 千光年 | 旋臂、核球、銀暈（程序化粒子） |
-   | 恆星鄰域 | 光年 | HYG 恆星 |
+   | 恆星鄰域 | 光年 | HYG 恆星＋Gaia 25–50 pc 補充 |
    | 太陽系 | AU | 行星與矮行星軌道線、小行星帶、柯伊伯帶、離散盤、奧爾特雲 |
    | 行星系 | km | 太陽、行星、矮行星、衛星的球體與衛星軌道線 |
 
@@ -93,7 +94,7 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 ## 資料來源
 
 所有天文資料都由 `scripts/` 下的腳本從公開來源擷取並整理，沒有任何數值是憑記憶填寫的。
-**擷取日期：2026-11-14**（每個檔案的確切時間、網址與 SHA-256 記錄在 `data/sources.json`）。
+**擷取日期：2026-11-14；Gaia DR3 原型：2026-12-29**（每個檔案的確切時間、網址與 SHA-256 記錄在 `data/sources.json`）。
 
 | 資料 | 來源 | 腳本 |
 |---|---|---|
@@ -107,7 +108,8 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 | 衛星 IAU 編號、發現年份與發現者 | JPL SSD, *Planetary Satellite Discovery Circumstances*<br>https://ssd.jpl.nasa.gov/sats/discovery.html | `fetch-moons.mjs` |
 | 衛星位置（狀態向量） | JPL Horizons API | `fetch-moons.mjs` |
 | 小行星帶、柯伊伯帶、離散盤 | JPL SBDB Query API<br>https://ssd-api.jpl.nasa.gov/sbdb_query.api | `fetch-smallbodies.mjs` |
-| 鄰近恆星 | HYG Database v4.4（astronexus），**CC BY-SA 4.0**<br>https://codeberg.org/astronexus/hyg | `fetch-stars.mjs` |
+| 鄰近恆星（亮星、具名星、25 pc 內） | HYG Database v4.4（astronexus），**CC BY-SA 4.0**<br>https://codeberg.org/astronexus/hyg | `fetch-stars.mjs` |
+| 25–50 pc 近鄰恆星補充（原型） | ESA Gaia Data Release 3（Gaia DR3），`gaiadr3.gaia_source_lite`，**CC BY-SA 3.0 IGO**，credit ESA/Gaia/DPAC<br>https://www.cosmos.esa.int/web/gaia/dr3 | `fetch-gaia-stars.mjs` |
 | 恆星中文名 | Wikidata（CC0），以 Hipparcos 編號比對條目 | `fetch-stars.mjs` |
 | 水星、地球、火星、月球、木衛一至四、土衛九、海衛一、冥王星、凱倫的表面影像 | USGS Astrogeology 行星地圖服務（WMS）：MESSENGER、MODIS、Viking MDIM 2.1 彩色、LRO WAC、Galileo/Voyager、Cassini、Voyager 2、New Horizons 全球鑲嵌圖<br>https://planetarymaps.usgs.gov/ | `fetch-textures.mjs` |
 | 土衛一至土衛五、土衛八的表面影像 | NASA/JPL-Caltech/Space Science Institute，Cassini 2014 全球彩色地圖（PIA18434–PIA18439）<br>https://photojournal.jpl.nasa.gov/ | `fetch-textures.mjs` |
@@ -123,7 +125,8 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 ### 授權
 
 - NASA/JPL 的資料為公開資料。
-- `public/data/stars/` 內的檔案衍生自 HYG Database，依 **CC BY-SA 4.0** 釋出；再散布時需標示出處並以相同條款分享。
+- `public/data/stars/stars.*` 衍生自 HYG Database v4.4（astronexus），依 **CC BY-SA 4.0** 釋出；再散布時需標示出處並以相同條款分享。
+- `public/data/stars/gaia.*` 衍生自 ESA Gaia DR3（`gaiadr3.gaia_source_lite`），credit **ESA/Gaia/DPAC**，依 **CC BY-SA 3.0 IGO** 釋出；再散布時需標示出處並以相同條款分享。完整查詢、選取條件與近似方法記錄在 `public/data/stars/gaia.json`。
 - `public/textures/` 內的表面影像衍生自 NASA、USGS、Hubble 的公開影像。巨行星貼圖衍生自 Hubble OPAL 地圖，依 **CC BY 4.0** 釋出（標示：NASA, ESA, A.A. Simon, M.H. Wong）；OPAL 要求的致謝：
   *This work used data acquired from the NASA/ESA HST Space Telescope, associated with OPAL program (PI: Simon, GO13937), and archived by the Space Telescope Science Institute, which is operated by the Association of Universities for Research in Astronomy, Inc., under NASA contract NAS 5-26555. All maps are available at http://dx.doi.org/10.17909/T9G593.*
 
@@ -145,7 +148,17 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 
 **奧爾特雲**：沒有觀測資料。粒子是在 2,000–100,000 AU 的球殼內隨機生成的示意，介面上標示為理論模型。
 
-**恆星**：選取 HYG 中視星等 6.5 以內或距離 25 秒差距以內、且距離已知的恆星，共 11,389 顆，座標轉為 J2000 黃道、單位光年。
+**恆星（HYG）**：選取 HYG 中視星等 6.5 以內或距離 25 秒差距以內、且距離已知的恆星，共 11,389 顆，座標轉為 J2000 黃道、單位光年。HYG 仍負責亮星、具名星、搜尋與 25 pc 內的恆星。
+
+**恆星（Gaia DR3 近鄰星補充，原型）**：新增 25–50 pc、G ≥ 8 的 Gaia DR3 高品質視差暗星，共 25,649 顆，與 HYG 的「V ≤ 6.5 或 d ≤ 25 pc」選集依設計不重疊。查詢 `gaiadr3.gaia_source_lite`，條件為原始視差 20–40 mas、`phot_g_mean_mag ≥ 8`、`parallax_over_error > 20`、`ruwe < 1.4`，且 BP−RP、pmra、pmdec 非空；完整 ADQL 與來源雜湊在 `public/data/stars/gaia.json` 與 `data/sources.json`。處理方式：
+
+- 距離用 `d_pc = 1000 / (parallax + 0.017 mas)` 反演；0.017 mas 是 DR3 全域視差零點的近似值，只加在距離換算，不改選取條件。
+- Gaia 的 ra/dec 在參考曆元 J2016.0；以 `pmra`／`pmdec` 線性傳播 −16 年至 J2000.0 後，轉成日心 J2000 黃道座標、單位光年。忽略透視加速度與逕向速度。
+- 輸出 `gaia.bin` 每顆 5 個 Float32：`x, y, z, absG, BP−RP`。`absG = G − 5 log10(d_pc / 10)` 是 G 波段絕對星等，未修正消光；它與 HYG 的 V 波段不是同一波段，亮度僅供視覺比較。
+- BP−RP 不是 B−V；前端使用獨立的近似色表（`app/scene/StarsLayer.tsx` 的 `colorFromBpRp`）轉成顯示顏色，屬美術近似，不是光度學的校正。
+- Gaia 暗星多半落在 shader 的最小透明度與最小點徑地板；為了讓 25k 顆點殼層在 400 ly 全景中可辨識，Gaia 點的透明度另乘 2.5（HYG 維持 1×）。這只是顯示增益，不是亮度校正，也不改變位置、星等或顏色。
+- 原型**未**使用 Bailer-Jones／GSP-Phot 距離、未修正消光、尚未加入自行運動動畫或 LOD；25 pc 內的暗星、50 pc 以外與 G < 8 的 Gaia 星仍未收錄，列在 [DATA_GAPS.md](DATA_GAPS.md)。
+- 側欄「鄰近恆星」的預設視距為 400 光年（約 123 pc）：Gaia 殼層在 25–50 pc，需這個距離才能在垂直 50° 的視野內完整看到 25,649 顆分布；HYG 亮星仍會顯示，只是看起來更集中在太陽附近。這是原型設定，之後加入 LOD 或分區載入時可再調整。
 
 **銀河系**：旋臂、核球、銀暈為程序化生成的示意模型，參數是美術設定（`app/lib/galaxy.ts`）。銀河座標系的方向採 IAU 定義值（出處：ESA 1997, *The Hipparcos and Tycho Catalogues* Vol. 1 §1.5.3）。太陽到銀心的距離採專案需求指定的約 2.6 萬光年。
 
@@ -204,6 +217,7 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 - **目錄與交叉參照**：8 顆行星、9 顆矮行星、169 顆衛星（7 個行星系）、23 個有貼圖天體、24 個探測器（13 深空＋11 地球衛星）；ID 唯一，名錄、分檔與計數一致。
 - **軌道與缺漏**：必要數值為有限數、半長軸為正、`0 ≤ e < 1`、週期與平均運動合理；太陽系 16 項、衛星 222 項因來源沒有資料而留 `null` 的欄位，與 `missing` 清單雙向一致，不能漏報，也不能把有值的欄位列成缺漏。
 - **二進位資料**：小天體（12,000＋8,332 筆、每筆 7 欄 Float32）、恆星（11,389 筆、每筆 5 欄 Float32）與探測器軌跡／軌道根數的長度、欄位範圍、時間單調性及非有限值；索引的計數、排序與統計值由二進位資料重算核對；深空軌跡區塊緊密排滿檔案且不重疊。
+- **Gaia 補充層（原型）**：25,649 顆、`gaia.bin` 長度等於 count×5×4；每顆的座標非零、距離落在 24.98–50 pc，`absG` 與 BP−RP 有限且範圍合理，並與 `gaia.json` 的 ranges 重算相符；查詢、選取條件、座標／距離／亮度／顏色方法與 `scripts/lib/gaia.mjs` 一致，`retrievedAt` 與查詢 URL 對應 `sources.json` 的 Gaia 原始紀錄。
 - **貼圖與自轉**：貼圖檔都存在、非空，JPEG／PNG 實際尺寸等於 `textures.json`，參照與檔案集合一一對應；每個有貼圖的天體都有自轉模型，週期項長度正確。
 - **來源紀錄**：`data/sources.json` 的網址、擷取時間、bytes 與 SHA-256 格式；387 個已提交的 Horizons 快照與 `validate/` 條目一一對應，大小與 SHA-256 相符。`data/raw` 不進版控，因此 CI 不重新雜湊那些原始下載檔（驗證用快照本身已提供可重現的雜湊檢查）。
 
@@ -215,7 +229,7 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 |---|---|---|
 | TypeScript 型別檢查 | `npm run typecheck` | 先由 React Router 產生路由型別，再執行 `tsc`（`strict`、`noEmit`） |
 | 軌道驗證（JPL Horizons 快照） | `npm run validate` | 以已提交的快照比對行星、矮行星、抽樣衛星、自轉模型與 24 個人造探測器；完全離線，不呼叫 JPL API |
-| 資料完整性檢查 | `npm run check:data` | 核對核心 JSON、衛星／恆星／小天體／探測器二進位檔、貼圖尺寸、來源紀錄與快照雜湊 |
+| 資料完整性檢查 | `npm run check:data` | 核對核心 JSON、衛星／HYG／Gaia 恆星／小天體／探測器二進位檔、貼圖尺寸、來源紀錄與快照雜湊 |
 
 - 工作流程使用 Ubuntu runner 與 Node.js 24.20.0（與本機開發版本一致；專案最低需求為 22.22）。型別與軌道 job 以 `npm ci` 依 `package-lock.json` 安裝相依套件；資料完整性 job 只使用 Node 內建模組，不需要安裝。
 - 軌道驗證的參考星曆固定在儲存庫內，因此 CI 不依賴 JPL Horizons 的網路可用性或速率限制。更新資料或軌道模型時，請在本機執行 `npm run verify` 後再提交。
@@ -235,6 +249,7 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 - 位置是由軌道根數推算的近似值，不是星曆級精度；時間以 UTC 當作 TDB 使用（兩者相差約一分鐘）。
 - 效能主要在開發機與瀏覽器的手機尺寸模擬下測試，實體手機只做過少量測試。
 - 恆星是以 float32 存放的點，所以飛往恆星時最近只能拉到約 0.02 光年。
+- Gaia DR3 近鄰星原型只收 25–50 pc、G ≥ 8 的高品質視差子集（25,649 顆）；亮星與 25 pc 內已知距離的恆星仍由 HYG 提供，Gaia 不重複收錄；50 pc 以外與 G < 8 的 Gaia 星尚未收錄。原型尚未加入自行運動動畫、消光修正、Bailer-Jones 距離或 LOD；BP−RP 配色與 G 波段亮度是顯示近似，不是精確測光。
 
 ## 專案結構
 

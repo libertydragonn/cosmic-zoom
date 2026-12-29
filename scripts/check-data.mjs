@@ -10,6 +10,24 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  GAIA_COLOR_METHOD,
+  GAIA_CREDIT,
+  GAIA_DISTANCE_METHOD,
+  GAIA_DISTANCE_PC_RANGE,
+  GAIA_EPOCH_METHOD,
+  GAIA_EXPECTED_COUNT,
+  GAIA_FRAME,
+  GAIA_LAYOUT,
+  GAIA_LICENSE,
+  GAIA_LY_PER_PC,
+  GAIA_MAGNITUDE_METHOD,
+  GAIA_QUERY,
+  GAIA_RAW_KEY,
+  GAIA_SELECTION_ZH,
+  GAIA_SOURCE,
+  gaiaTapUrl,
+} from "./lib/gaia.mjs";
 
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -1419,6 +1437,136 @@ section("恆星 public/data/stars", () => {
         }
       }
     }
+  }
+});
+
+// ───────────────────────────── Gaia 25–50 pc 補充層 ─────────────────────────────
+
+section("Gaia 近鄰星 public/data/stars/gaia.bin、gaia.json", () => {
+  const metaRel = "public/data/stars/gaia.json";
+  const binRel = "public/data/stars/gaia.bin";
+  const dirRel = "public/data/stars";
+  const files = directoryFiles(dirRel);
+  if (files) sameFileSet(`${dirRel} 的檔案`, files, ["stars.bin", "stars.json", "gaia.bin", "gaia.json"]);
+  const meta = loadJson(metaRel);
+  if (!plainObject(meta, metaRel)) return;
+
+  if (nonEmptyString(meta.generatedBy, `${metaRel}.generatedBy`)) {
+    relativePath(meta.generatedBy, `${metaRel}.generatedBy`);
+    ok(existsSync(join(root, meta.generatedBy)), `${metaRel}.generatedBy 指向不存在的腳本：${meta.generatedBy}`);
+  }
+  ok(meta.source === GAIA_SOURCE, `${metaRel}.source 與 scripts/lib/gaia.mjs 的 GAIA_SOURCE 不一致`);
+  ok(meta.credit === GAIA_CREDIT, `${metaRel}.credit 應為 ${fmt(GAIA_CREDIT)}（實際 ${fmt(meta.credit)}）`);
+  ok(meta.license === GAIA_LICENSE, `${metaRel}.license 應為 ${fmt(GAIA_LICENSE)}（實際 ${fmt(meta.license)}）`);
+  ok(meta.query === GAIA_QUERY, `${metaRel}.query 與 scripts/lib/gaia.mjs 的 GAIA_QUERY 不一致`);
+  ok(meta.rawSourceKey === GAIA_RAW_KEY, `${metaRel}.rawSourceKey 應為 ${fmt(GAIA_RAW_KEY)}（實際 ${fmt(meta.rawSourceKey)}）`);
+  ok(meta.selection === GAIA_SELECTION_ZH, `${metaRel}.selection 與 scripts/lib/gaia.mjs 的選取說明不一致`);
+  ok(meta.frame === GAIA_FRAME, `${metaRel}.frame 與 scripts/lib/gaia.mjs 的 GAIA_FRAME 不一致`);
+  ok(meta.epochMethod === GAIA_EPOCH_METHOD, `${metaRel}.epochMethod 與 scripts/lib/gaia.mjs 不一致`);
+  ok(meta.distanceMethod === GAIA_DISTANCE_METHOD, `${metaRel}.distanceMethod 與 scripts/lib/gaia.mjs 不一致`);
+  ok(meta.magnitudeMethod === GAIA_MAGNITUDE_METHOD, `${metaRel}.magnitudeMethod 與 scripts/lib/gaia.mjs 不一致`);
+  ok(meta.colorMethod === GAIA_COLOR_METHOD, `${metaRel}.colorMethod 與 scripts/lib/gaia.mjs 不一致`);
+  ok(meta.extinctionCorrected === false, `${metaRel}.extinctionCorrected 應為 false（原型未修正消光）`);
+  ok(meta.bailerJonesUsed === false, `${metaRel}.bailerJonesUsed 應為 false（原型未使用 Bailer-Jones）`);
+  nonEmptyString(meta.completenessNote, `${metaRel}.completenessNote`);
+  ok(meta.sort === "phot_g_mean_mag ascending, source_id ascending", `${metaRel}.sort 與擷取腳本的排序方式不一致`);
+  ok(
+    Array.isArray(meta.layout) && meta.layout.length === GAIA_LAYOUT.length && meta.layout.every((v, i) => v === GAIA_LAYOUT[i]),
+    `${metaRel}.layout 應為 ${fmt(GAIA_LAYOUT)}（實際 ${fmt(meta.layout)}）`,
+  );
+  isoTimestamp(meta.retrievedAt, `${metaRel}.retrievedAt`);
+  if (sources) {
+    const rec = sources[GAIA_RAW_KEY];
+    ok(Object.prototype.hasOwnProperty.call(sources, GAIA_RAW_KEY), `data/sources.json 缺少 Gaia 原始查詢紀錄 ${fmt(GAIA_RAW_KEY)}`);
+    if (rec) {
+      ok(meta.retrievedAt === rec.retrievedAt, `${metaRel}.retrievedAt 與 sources["${GAIA_RAW_KEY}"] 不一致（${fmt(meta.retrievedAt)} vs ${fmt(rec.retrievedAt)}）`);
+      ok(rec.url === gaiaTapUrl("csv"), `sources["${GAIA_RAW_KEY}"].url 與 scripts/lib/gaia.mjs 目前的查詢 URL 不一致（查詢條件或編碼可能已變更）`);
+    }
+  }
+
+  const countOk = finite(meta.count, `${metaRel}.count`, { integer: true, min: 1 });
+  const count = countOk ? meta.count : NaN;
+  ok(meta.count === GAIA_EXPECTED_COUNT, `${metaRel}.count 應為 ${GAIA_EXPECTED_COUNT}（實際 ${fmt(meta.count)}）`);
+  ok(meta.expectedCount === GAIA_EXPECTED_COUNT, `${metaRel}.expectedCount 應為 ${GAIA_EXPECTED_COUNT}（實際 ${fmt(meta.expectedCount)}）`);
+  if (!plainObject(meta.ranges, `${metaRel}.ranges`)) return;
+  for (const key of ["distancePc", "absG", "bpRp"]) {
+    const range = meta.ranges[key];
+    if (arrayOf(range, `${metaRel}.ranges.${key}`)) {
+      ok(range.length === 2, `${metaRel}.ranges.${key} 必須是 [最小, 最大]（實際長度 ${range.length}）`);
+      range.forEach((v, i) => finite(v, `${metaRel}.ranges.${key}[${i}]`));
+      if (range.length === 2 && range.every(Number.isFinite)) ok(range[0] <= range[1], `${metaRel}.ranges.${key} 最小值不可大於最大值`);
+    }
+  }
+
+  const buf = readBinary(binRel);
+  if (!buf) return;
+  if (Number.isFinite(count)) ok(buf.length === count * 5 * 4, `${binRel} 大小應為 count×5×4 = ${count * 20} bytes（實際 ${buf.length}）`);
+  if (buf.byteOffset % 4 !== 0) {
+    fail(`${binRel} 的 Buffer 位址未 4 對齊，無法讀成 Float32Array`);
+    return;
+  }
+  if (!Number.isFinite(count) || buf.length !== count * 20) return;
+  const floats = new Float32Array(buf.buffer, buf.byteOffset, count * 5);
+  let badPos = 0;
+  let zeroPos = 0;
+  let badDist = 0;
+  let badAbs = 0;
+  let badAbsRange = 0;
+  let badColor = 0;
+  let badColorRange = 0;
+  let minD = Infinity;
+  let maxD = -Infinity;
+  let minAbs = Infinity;
+  let maxAbs = -Infinity;
+  let minBp = Infinity;
+  let maxBp = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const o = i * 5;
+    const x = floats[o],
+      y = floats[o + 1],
+      z = floats[o + 2],
+      absG = floats[o + 3],
+      bpRp = floats[o + 4];
+    if (![x, y, z].every(Number.isFinite)) {
+      badPos += 1;
+    } else {
+      const dPc = Math.hypot(x, y, z) / GAIA_LY_PER_PC;
+      if (dPc === 0) zeroPos += 1;
+      if (dPc < GAIA_DISTANCE_PC_RANGE[0] || dPc > GAIA_DISTANCE_PC_RANGE[1]) badDist += 1;
+      minD = Math.min(minD, dPc);
+      maxD = Math.max(maxD, dPc);
+    }
+    if (!Number.isFinite(absG)) badAbs += 1;
+    else {
+      if (absG < -5 || absG > 25) badAbsRange += 1;
+      minAbs = Math.min(minAbs, absG);
+      maxAbs = Math.max(maxAbs, absG);
+    }
+    if (!Number.isFinite(bpRp)) badColor += 1;
+    else {
+      if (bpRp < -2 || bpRp > 8) badColorRange += 1;
+      minBp = Math.min(minBp, bpRp);
+      maxBp = Math.max(maxBp, bpRp);
+    }
+  }
+  ok(badPos === 0, `${binRel} 有 ${badPos} 顆 Gaia 星的座標非有限值`);
+  ok(zeroPos === 0, `${binRel} 有 ${zeroPos} 顆 Gaia 星位於原點（距離為 0）`);
+  ok(badDist === 0, `${binRel} 有 ${badDist} 顆 Gaia 星的距離超出選取範圍 ${fmt(GAIA_DISTANCE_PC_RANGE)} pc（可能是位置、視差零點或單位換算錯誤）`);
+  ok(badAbs === 0, `${binRel} 有 ${badAbs} 顆 Gaia 星的 G 波段絕對星等非有限值`);
+  ok(badAbsRange === 0, `${binRel} 有 ${badAbsRange} 顆 Gaia 星的 absG 超出合理範圍 [-5, 25]`);
+  ok(badColor === 0, `${binRel} 有 ${badColor} 顆 Gaia 星的 BP−RP 非有限值`);
+  ok(badColorRange === 0, `${binRel} 有 ${badColorRange} 顆 Gaia 星的 BP−RP 超出合理範圍 [-2, 8]`);
+  if (badPos === 0 && zeroPos === 0) {
+    near(meta.ranges.distancePc?.[0], minD, `${metaRel}.ranges.distancePc[0] 與二進位資料重算的最小距離`, 0.01);
+    near(meta.ranges.distancePc?.[1], maxD, `${metaRel}.ranges.distancePc[1] 與二進位資料重算的最大距離`, 0.01);
+  }
+  if (badAbs === 0) {
+    near(meta.ranges.absG?.[0], minAbs, `${metaRel}.ranges.absG[0] 與二進位資料重算的最小 absG`, 0.01);
+    near(meta.ranges.absG?.[1], maxAbs, `${metaRel}.ranges.absG[1] 與二進位資料重算的最大 absG`, 0.01);
+  }
+  if (badColor === 0) {
+    near(meta.ranges.bpRp?.[0], minBp, `${metaRel}.ranges.bpRp[0] 與二進位資料重算的最小 BP−RP`, 0.01);
+    near(meta.ranges.bpRp?.[1], maxBp, `${metaRel}.ranges.bpRp[1] 與二進位資料重算的最大 BP−RP`, 0.01);
   }
 });
 

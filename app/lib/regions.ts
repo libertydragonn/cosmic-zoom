@@ -74,10 +74,13 @@ export const regions: Region[] = [
     id: "stellar-neighborhood",
     zh: "鄰近恆星",
     en: "Stellar Neighborhood",
-    viewAU: (60 * LY_KM) / AU_KM,
+    // 400 光年 ≈ 123 pc：讓 Gaia DR3 25–50 pc 補充層的殼層（最遠約 163 光年）完整入鏡；
+    // HYG 的亮星（含更遠的亮巨星）在這個視距下仍會顯示。
+    viewAU: (400 * LY_KM) / AU_KM,
     anchor: anchor(0, 0, 0),
     sizeAU: 0,
-    description: "太陽周圍的恆星。資料取自 HYG v4.4 星表：收錄肉眼可見（視星等 6.5 以內）或距離 25 秒差距以內的恆星，位置為真實的三維座標。",
+    description:
+      "太陽周圍的恆星。HYG v4.4 星表收錄肉眼可見（視星等 6.5 以內）或距離 25 秒差距以內的恆星，並提供名稱與搜尋；Gaia DR3 補充層再加入 25–50 秒差距（約 82–163 光年）、G ≥ 8 且視差品質良好的暗星，只以點雲呈現，沒有個別名稱。位置都是真實的三維座標；此為原型，25 秒差距內的暗星與 50 秒差距以外的恆星尚未完整收錄。",
   }),
   region({
     id: "asteroid-belt",

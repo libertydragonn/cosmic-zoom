@@ -8662,5 +8662,11 @@
     "retrievedAt": "2026-11-16T03:57:44.733Z",
     "bytes": 5076,
     "sha256": "e99688d55f965cadb7d201c5de1e9b5868a2a4022ad7434b301b81cae21f15fc"
+  },
+  "gaia/gaia-dr3-near25-50pc.csv": {
+    "url": "https://gea.esac.esa.int/tap-server/tap/sync?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=SELECT+source_id%2C+ra%2C+dec%2C+parallax%2C+parallax_over_error%2C+phot_g_mean_mag%2C+bp_rp%2C+pmra%2C+pmdec%2C+ruwe+FROM+gaiadr3.gaia_source_lite+WHERE+parallax+%3E+20+AND+parallax+%3C%3D+40+AND+parallax_over_error+%3E+20+AND+ruwe+%3C+1.4+AND+phot_g_mean_mag+%3E%3D+8+AND+phot_g_mean_mag+IS+NOT+NULL+AND+bp_rp+IS+NOT+NULL+AND+pmra+IS+NOT+NULL+AND+pmdec+IS+NOT+NULL",
+    "retrievedAt": "2026-12-29T04:49:44.090Z",
+    "bytes": 3923815,
+    "sha256": "7693e2f40908fc17348ef18db8f8a09db17c4a107cf59a2dc288c5a63c0847b4"
   }
 }

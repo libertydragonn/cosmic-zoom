@@ -46,6 +46,10 @@ Jupiter/Callirrhoe、Jupiter/Themisto、Jupiter/Megaclite、Jupiter/Taygete、Ju
 - 選取條件：視星等 ≤ 6.5 或距離 ≤ 25 秒差距；距離不明者不收。共 11389 顆。
 - 因 HYG 中距離不明而未收錄的肉眼可見恆星：205 顆。
 - 有專名但在 Wikidata 查無中文標籤、只顯示英文名的恆星（66 顆）：Rigil Kentaurus、Fomalhaut、Toliman、Acrab、Athebyne、Zubenelgenubi、Castor B、Fawaris、Alfirk、Chamukuy、Alshain、Gang、Arkab Prior、Yuyu、Guansuo、Arkab Posterior、Alterf、Alula Australis、Tepiamenit、Tonglingxing、Dziban、Castula、Alya、Angetenar、Shangwei、Alula Australis B、Graffias、Acrab B、Lumbung、Felis、Aurwandilsta、Alya B、Tengshe、Marsic、Situla、Guniibuu B、Albireo B、Cor Caroli B、Alrakis、96 G. Psc、Kamelos、Alruba、Tonatiuh、268 G. Cet、Dziban B、Copernicus、Shengong、Marsic B、Gumala、Citalá、Meleph、Mago、Revati B、Chechia、Groombridge 34、Struve 2398 B、Koeia、Sharjah、Ross 248、Kaewkosin、Ross 687、EZ Aqr、Ross 686、Wolf 359、Maru、Onkaria
+- **Gaia DR3 近鄰星補充（原型）**：原始視差 20–40 mas（約 25–50 pc）、G ≥ 8、parallax_over_error > 20、ruwe < 1.4；BP−RP、pmra、pmdec 均非空，共 25649 顆。HYG 仍提供亮星、具名星與 25 pc 內恆星；Gaia 只新增 25–50 pc 的暗星。
+  - 距離與座標：d_pc = 1000 / (parallax + 0.017 mas)；未使用 Bailer-Jones 或 GSP-Phot 距離；Gaia DR3 參考曆元 J2016.0 的 ra/dec，以 pmra/pmdec 線性傳播 -16 年至 J2000.0；忽略透視加速度與逕向速度。
+  - 亮度與顏色：absG = phot_g_mean_mag − 5 log10(d_pc / 10)；G 波段絕對星等，未修正消光；與 HYG 的 V 波段不可視為同一波段；bp_rp = Gaia BP−RP 色指數（不是 B−V）；前端以獨立的近似色表轉成顯示顏色，作美術近似，不是光度學的校正。
+  - 尚未收錄／近似：原型只收 25–50 pc、G ≥ 8 的高品質視差子集；V ≤ 6.5 的亮星與 25 pc 內已知距離的恆星仍由 HYG 提供（Gaia 未重複收錄）。50 pc 以外與 G < 8 的 Gaia 星尚未收錄。此外，這是原型，尚未加入自行運動動畫、消光修正或 Bailer-Jones 距離。
 
 ## 表面影像
 

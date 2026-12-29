@@ -9,6 +9,7 @@ const solar = await readJson(join(APP_DATA, "solar-system.json"));
 const moonIndex = await readJson(join(APP_DATA, "moon-index.json"));
 const small = await readJson(join(PUBLIC_DATA, "smallbodies/index.json"));
 const stars = await readJson(join(PUBLIC_DATA, "stars/stars.json"));
+const gaia = await readJson(join(PUBLIC_DATA, "stars/gaia.json"));
 
 // 順便清理 sources.json 內已不存在的快取紀錄
 const sources = await readJson(SOURCES_FILE);
@@ -83,6 +84,10 @@ out();
 out(`- 選取條件：${stars.selection}。共 ${stars.count} 顆。`);
 out(`- 因 HYG 中距離不明而未收錄的肉眼可見恆星：${stars.excludedUnknownDistance} 顆。`);
 out(`- 有專名但在 Wikidata 查無中文標籤、只顯示英文名的恆星（${stars.properNamesWithoutZh.length} 顆）：${stars.properNamesWithoutZh.join("、")}`);
+out(`- **Gaia DR3 近鄰星補充（原型）**：${gaia.selection}，共 ${gaia.count} 顆。HYG 仍提供亮星、具名星與 25 pc 內恆星；Gaia 只新增 25–50 pc 的暗星。`);
+out(`  - 距離與座標：${gaia.distanceMethod}；${gaia.epochMethod}。`);
+out(`  - 亮度與顏色：${gaia.magnitudeMethod}；${gaia.colorMethod}。`);
+out(`  - 尚未收錄／近似：${gaia.completenessNote}此外，這是原型，尚未加入自行運動動畫、消光修正或 Bailer-Jones 距離。`);
 out();
 
 const textures = await readJson(join(APP_DATA, "textures.json"));

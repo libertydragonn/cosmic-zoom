@@ -186,7 +186,11 @@ function buildRows(e: Entity): { type: string; rows: Row[]; description?: string
       type: r.theoretical ? "理論模型（尚未被直接觀測）" : "太陽系區域",
       rows: [],
       description: r.description,
-      source: r.theoretical ? "程序化生成的示意粒子" : r.id === "stellar-neighborhood" ? "HYG Database v4.4" : "JPL Small-Body Database／JPL Solar System Dynamics",
+      source: r.theoretical
+        ? "程序化生成的示意粒子"
+        : r.id === "stellar-neighborhood"
+          ? "HYG Database v4.4（CC BY-SA 4.0）；Gaia DR3 25–50 pc 補充（ESA/Gaia/DPAC，CC BY-SA 3.0 IGO）"
+          : "JPL Small-Body Database／JPL Solar System Dynamics",
     };
   }
   if (e.kind === "spacecraft") {

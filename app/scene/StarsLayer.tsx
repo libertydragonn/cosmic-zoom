@@ -1,10 +1,12 @@
-// 恆星鄰域圖層（單位：光年）。HYG 恆星以 Points 繪製；
+// 恆星鄰域圖層（單位：光年）。HYG 恆星與 Gaia DR3 25–50 pc 補充層合併成同一個 Points 點雲；
 // 亮度依「從相機看到的視星等」計算，所以飛近一顆星時它會變亮。
+// Gaia 只提供位置、G 波段絕對星等與 BP−RP，不登錄 Entity，也不產生標籤。
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { LY_KM, PC_KM } from "~/lib/constants";
 import { engine } from "~/lib/engine";
+import { loadGaiaStars } from "~/lib/gaia";
 import { type StarEntity, loadStars } from "~/lib/stars";
 import { useUI } from "~/lib/store";
 import { addLabelProvider, nextCandidate } from "./labels";
@@ -18,6 +20,7 @@ const LY_PER_PC = PC_KM / LY_KM;
 const VERT = /* glsl */ `
 attribute float aAbsMag;
 attribute vec3 aColor;
+attribute float aGain;  // 顯示增益：HYG = 1，Gaia 暗星 > 1（只放大透明度，不是亮度校正）
 uniform vec3 uOffset;   // −相機位置（光年），由 CPU 以 float64 算好
 uniform float uRefPc;   // 星等的參考距離
 uniform float uDpr;
@@ -32,7 +35,7 @@ void main() {
   float b = pow(10.0, -0.4 * (m - 2.0));
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   gl_PointSize = clamp(2.8 * pow(b, 0.3), 1.5, 16.0) * uDpr;
-  vColor = vec4(aColor, clamp(2.4 * pow(b, 0.55), 0.1, 1.0) * uOpacity);
+  vColor = vec4(aColor, clamp(2.4 * pow(b, 0.55) * aGain, 0.1, 1.0) * uOpacity);
 }`;
 
 const FRAG = /* glsl */ `
@@ -66,6 +69,51 @@ function colorFromBV(bv: number, out: Float32Array, o: number): void {
   out[o + 2] = a[3] + (b[3] - a[3]) * t;
 }
 
+/**
+ * Gaia 的 BP−RP 色表（單位：mag），沿用 colorFromBV 的美術色序並往冷星端延伸。
+ *
+ * BP−RP 與 B−V 是不同濾光系統的色指數，數值不可互換：例如太陽的 BP−RP ≈ 0.8、B−V ≈ 0.65，
+ * 冷星的 BP−RP 可到 3–4，而 B−V 色表只到 2 左右。因此這裡不把 BP−RP 丟進 colorFromBV，
+ * 而是另立一組以 BP−RP 為單位的 stops，大致依色指數對應的恆星溫度排列：
+ * 藍白（熾熱 O/B）→ 白（A/F）→ 暖白（G）→ 黃橘（K）→ 橘紅（M）→ 深紅（晚 M／L，延伸段）。
+ * 端點涵蓋 gaia.json 的實際 BP−RP 範圍（約 −0.70 至 5.91）。這只是點雲的顯示近似，
+ * 不是光度學校正，也不代表觀測到的真實顏色。
+ */
+const BP_RP_STOPS: [number, number, number, number][] = [
+  [-0.7, 0.56, 0.67, 1.0], // 最熱端：藍白
+  [-0.3, 0.7, 0.78, 1.0],
+  [0.1, 0.86, 0.9, 1.0],
+  [0.5, 1.0, 0.98, 0.95],
+  [0.9, 1.0, 0.93, 0.78],
+  [1.4, 1.0, 0.83, 0.61],
+  [2.0, 1.0, 0.69, 0.44],
+  [2.8, 1.0, 0.56, 0.36],
+  [3.8, 0.97, 0.47, 0.3],
+  [5.0, 0.93, 0.4, 0.26],
+  [6.0, 0.9, 0.35, 0.24], // 最冷端（晚 M／L，延伸段）：深紅
+];
+
+/**
+ * Gaia 暗星多落在 shader 的最小 alpha（0.1）與最小點徑（1.5 px）地板，直接畫會在
+ * 400 ly 全景中被 HYG 亮星與銀河層蓋過。這裡只把 Gaia 點的透明度乘 2.5（HYG 維持 1×），
+ * 讓 25–50 pc 殼層可辨識；不是光度校正，也不改變位置、星等或顏色。
+ */
+const GAIA_ALPHA_GAIN = 2.5;
+
+/** Gaia BP−RP 色指數 → 近似的 RGB（美術用的顯示近似，不是光度學計算）。 */
+function colorFromBpRp(bpRp: number, out: Float32Array, o: number): void {
+  // 缺值或非有限值時用約太陽附近的 BP−RP（暖白），不讓顏色變成黑色
+  const x = Number.isFinite(bpRp) ? Math.min(6.0, Math.max(-0.7, bpRp)) : 0.9;
+  let k = 0;
+  while (k < BP_RP_STOPS.length - 2 && x > BP_RP_STOPS[k + 1][0]) k++;
+  const a = BP_RP_STOPS[k];
+  const b = BP_RP_STOPS[k + 1];
+  const t = (x - a[0]) / (b[0] - a[0]);
+  out[o] = a[1] + (b[1] - a[1]) * t;
+  out[o + 1] = a[2] + (b[2] - a[2]) * t;
+  out[o + 2] = a[3] + (b[3] - a[3]) * t;
+}
+
 export function StarsLayer() {
   const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
   const entities = useRef<StarEntity[]>([]);
@@ -93,25 +141,52 @@ export function StarsLayer() {
     let cancelled = false;
     const setState = useUI.getState().setDataset;
     setState("stars", "loading");
-    loadStars()
-      .then((data) => {
+    // HYG 與 Gaia 並行下載。Gaia 只是補充：失敗時記警告並回傳 null，HYG 照常顯示；
+    // 只有 HYG 失敗才會讓整個圖層進入 error。
+    const gaiaPromise = loadGaiaStars().catch((err) => {
+      console.warn("載入 Gaia 補充恆星資料失敗，僅顯示 HYG 恆星", err);
+      return null;
+    });
+    Promise.all([loadStars(), gaiaPromise])
+      .then(([hyg, gaia]) => {
         if (cancelled) return;
-        const n = data.count;
+        const nHyg = hyg.count;
+        const nGaia = gaia?.count ?? 0;
+        const n = nHyg + nGaia;
         const pos = new Float32Array(n * 3);
         const mag = new Float32Array(n);
         const col = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) {
-          pos[i * 3] = data.buffer[i * 5];
-          pos[i * 3 + 1] = data.buffer[i * 5 + 1];
-          pos[i * 3 + 2] = data.buffer[i * 5 + 2];
-          mag[i] = data.buffer[i * 5 + 3];
-          colorFromBV(data.buffer[i * 5 + 4], col, i * 3);
+        const gain = new Float32Array(n);
+        gain.fill(1, 0, nHyg);
+        // HYG：位置、絕對星等與 colorFromBV 的輸出都與過去完全相同，頂點索引也維持不變。
+        const hb = hyg.buffer;
+        for (let i = 0; i < nHyg; i++) {
+          pos[i * 3] = hb[i * 5];
+          pos[i * 3 + 1] = hb[i * 5 + 1];
+          pos[i * 3 + 2] = hb[i * 5 + 2];
+          mag[i] = hb[i * 5 + 3];
+          colorFromBV(hb[i * 5 + 4], col, i * 3);
+        }
+        // Gaia：接在 HYG 之後，放進同一個 BufferGeometry；顏色走獨立的 colorFromBpRp，
+        // 亮度沿用同一套 shader（以 G 波段絕對星等代入，屬顯示近似）。沒有 entity／標籤。
+        if (gaia) {
+          const gb = gaia.buffer;
+          gain.fill(GAIA_ALPHA_GAIN, nHyg, n);
+          for (let i = 0; i < nGaia; i++) {
+            const k = nHyg + i;
+            pos[k * 3] = gb[i * 5];
+            pos[k * 3 + 1] = gb[i * 5 + 1];
+            pos[k * 3 + 2] = gb[i * 5 + 2];
+            mag[k] = gb[i * 5 + 3];
+            colorFromBpRp(gb[i * 5 + 4], col, k * 3);
+          }
         }
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
         g.setAttribute("aAbsMag", new THREE.BufferAttribute(mag, 1));
         g.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
-        entities.current = data.entities;
+        g.setAttribute("aGain", new THREE.BufferAttribute(gain, 1));
+        entities.current = hyg.entities;
         setGeometry(g);
         setState("stars", "ready");
       })
@@ -132,9 +207,12 @@ export function StarsLayer() {
         const scr = [0, 0, 0];
         const refPc = Math.max(10, (engine.dist / PC_KM) * 0.3);
         const list = entities.current;
-        // 在太陽系內時只標最亮的幾顆，避免蓋住行星
-        // 超過數百光年後所有恆星擠在太陽附近，只留最亮的幾顆
-        const limit = L < 11 ? 0.6 : L < 12.5 ? 1.6 : L < 14.9 ? 3.4 : L < 15.5 ? 0.6 : -2.2;
+        // 在太陽系內時只標最亮的幾顆，避免蓋住行星。
+        // 鄰近恆星的預設視距改為 400 光年（L≈15.58），讓 Gaia DR3 25–50 pc 補充層完整入鏡；
+        // 原本 L≥15.5（約 334 光年）就只剩 m<-2.2 的標籤，這裡把只留 m<0.6 的邊界延後到
+        // L<15.6（約 421 光年），讓 400 光年視距下仍有約 19 個最亮的恆星標籤；其餘尺度不變。
+        // 超過數百光年後所有恆星擠在太陽附近，只留最亮的幾顆。
+        const limit = L < 11 ? 0.6 : L < 12.5 ? 1.6 : L < 14.9 ? 3.4 : L < 15.6 ? 0.6 : -2.2;
         for (let k = 0; k < list.length; k++) {
           const s = list[k];
           if (!engine.project(s.pos, scr)) continue;

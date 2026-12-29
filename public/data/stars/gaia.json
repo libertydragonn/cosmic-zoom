@@ -1,0 +1,44 @@
+{
+  "generatedBy": "scripts/fetch-gaia-stars.mjs",
+  "source": "ESA Gaia Data Release 3（Gaia DR3）, gaiadr3.gaia_source_lite — https://www.cosmos.esa.int/web/gaia/dr3",
+  "credit": "ESA/Gaia/DPAC",
+  "license": "CC BY-SA 3.0 IGO",
+  "retrievedAt": "2026-12-29T04:49:44.090Z",
+  "rawSourceKey": "gaia/gaia-dr3-near25-50pc.csv",
+  "query": "SELECT source_id, ra, dec, parallax, parallax_over_error, phot_g_mean_mag, bp_rp, pmra, pmdec, ruwe FROM gaiadr3.gaia_source_lite WHERE parallax > 20 AND parallax <= 40 AND parallax_over_error > 20 AND ruwe < 1.4 AND phot_g_mean_mag >= 8 AND phot_g_mean_mag IS NOT NULL AND bp_rp IS NOT NULL AND pmra IS NOT NULL AND pmdec IS NOT NULL",
+  "selection": "原始視差 20–40 mas（約 25–50 pc）、G ≥ 8、parallax_over_error > 20、ruwe < 1.4；BP−RP、pmra、pmdec 均非空",
+  "count": 25649,
+  "expectedCount": 25649,
+  "layout": [
+    "x (ly)",
+    "y (ly)",
+    "z (ly)",
+    "absG (mag)",
+    "bp_rp (mag)"
+  ],
+  "frame": "J2000 黃道座標，原點為太陽，單位光年",
+  "sort": "phot_g_mean_mag ascending, source_id ascending",
+  "referenceEpoch": "J2000.0",
+  "gaiaEpoch": "J2016.0",
+  "epochMethod": "Gaia DR3 參考曆元 J2016.0 的 ra/dec，以 pmra/pmdec 線性傳播 -16 年至 J2000.0；忽略透視加速度與逕向速度",
+  "distanceMethod": "d_pc = 1000 / (parallax + 0.017 mas)；未使用 Bailer-Jones 或 GSP-Phot 距離",
+  "magnitudeMethod": "absG = phot_g_mean_mag − 5 log10(d_pc / 10)；G 波段絕對星等，未修正消光；與 HYG 的 V 波段不可視為同一波段",
+  "colorMethod": "bp_rp = Gaia BP−RP 色指數（不是 B−V）；前端以獨立的近似色表轉成顯示顏色，作美術近似，不是光度學的校正",
+  "extinctionCorrected": false,
+  "bailerJonesUsed": false,
+  "completenessNote": "原型只收 25–50 pc、G ≥ 8 的高品質視差子集；V ≤ 6.5 的亮星與 25 pc 內已知距離的恆星仍由 HYG 提供（Gaia 未重複收錄）。50 pc 以外與 G < 8 的 Gaia 星尚未收錄。",
+  "ranges": {
+    "distancePc": [
+      24.991,
+      49.957
+    ],
+    "absG": [
+      4.567,
+      18.682
+    ],
+    "bpRp": [
+      -0.704,
+      5.914
+    ]
+  }
+}
