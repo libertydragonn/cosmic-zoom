@@ -112,6 +112,15 @@ Jupiter/Callirrhoe、Jupiter/Themisto、Jupiter/Megaclite、Jupiter/Taygete、Ju
 - 歐洲的太陽軌道器（Solar Orbiter）、BepiColombo 不在 NASA Eyes 的探測器清單內（BepiColombo 也查不到 Horizons 名稱），未收錄。
 - Horizons 範圍以外的時間不顯示探測器；範圍內的未來部分是任務團隊的預測軌道。
 
+## 在軌衛星（CelesTrak active）
+
+- CelesTrak GROUP=active 目錄：共 17018 顆（starlink 11149、oneweb 683、kuiper 451、qianfan 275、guowang 288、other 4172）。
+- 只收 active 的運作中衛星；太空碎片、已除役物體與火箭殘骸不在這個圖層內。
+- 位置以 satellite.js 的 SGP4 依 TLE 平均根數即時推算（TEME 直接當 ICRF 赤道座標），沒有使用更精確的數值星曆；TLE 的觀測誤差與老化會直接反映在位置上。
+- 只顯示距各衛星 TLE 曆元 ±14 日內的資料；把模擬時間移到更遠時，該批衛星會隱藏（不會用舊 TLE 外推數年）。
+- 沒有個別衛星的名稱標籤、搜尋或資訊面板；約 1.7 萬顆只以分組點雲呈現。完整衛星星表仍可自 CelesTrak 取得。
+- 靜態快照（`public/data/constellations/active.json`）是本機／離線 fallback，取自公開鏡像的 CelesTrak active 群組；正式網站由 Netlify 排程函式每 4 小時向 CelesTrak 更新（見 README）。
+
 ## 銀河系
 
 旋臂、核球、銀暈皆為程序化生成的示意模型，參數為美術設定（見 `app/lib/galaxy.ts`），不是觀測資料。太陽到銀心的距離採用專案需求指定的約 2.6 萬光年；太陽相對銀河盤面的高度未取得資料，設為 0。

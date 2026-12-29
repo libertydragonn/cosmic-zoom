@@ -8668,5 +8668,11 @@
     "retrievedAt": "2026-12-29T04:49:44.090Z",
     "bytes": 3923815,
     "sha256": "7693e2f40908fc17348ef18db8f8a09db17c4a107cf59a2dc288c5a63c0847b4"
+  },
+  "constellations/latidude-satellite-data.json": {
+    "url": "https://raw.githubusercontent.com/LatidudeMaps/satellite-data-processor/main/data/satellite-data.json",
+    "retrievedAt": "2026-12-29T10:33:09.708Z",
+    "bytes": 22047977,
+    "sha256": "fbdeb3ba011797fcc2c2f4940b4d27dd2ee22dd879737700e968bc205a934b0c"
   }
 }

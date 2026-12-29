@@ -10,6 +10,7 @@
 - **會動的太陽系**：8 大行星、9 顆矮行星與候選、169 顆有正式名稱的衛星，以及約兩萬顆小行星與海王星外天體，都依軌道根數即時運行。時間可以暫停、加速到每秒 10 年、倒轉，或回到現在。
 - **真實的表面影像**：23 個天體使用 NASA、USGS、Hubble OPAL 的全球影像，並依 IAU 自轉模型即時轉動，所以月球永遠以正面朝向地球。土星環的透明度由 Voyager 2 的掩星資料算出。
 - **人造探測器**：收錄 13 個深空探測器的完整飛行軌跡，包括航海家 1、2 號、新視野號、帕克太陽探測器、韋伯太空望遠鏡等。另有國際太空站、哈伯太空望遠鏡等 11 顆環繞地球的人造衛星，軌道每天自動更新。多數探測器可以一鍵切換到 NASA Eyes on the Solar System 觀看。
+- **在軌衛星**：另收錄 CelesTrak active 目錄中約 1.7 萬顆正在運作的衛星（Starlink、OneWeb、Kuiper、千帆、國網等），以 SGP4 即時推算位置，按分組上色；Netlify 排程每 4 小時自動更新，本機則使用已提交的離線快照。
 - **鄰近恆星與銀河系**：11,389 顆肉眼可見或 25 秒差距以內的恆星（HYG 資料庫），加上 25–50 pc 的 25,649 顆 Gaia DR3 暗星補充（原型），外圍是銀河系的示意模型。
 - **搜尋與導覽**：輸入中文或英文名稱即可飛往任一天體，也可以依「銀河系 → 太陽系 → 行星 → 衛星」的階層瀏覽。
 
@@ -43,6 +44,7 @@ npm run verify     # 依序執行以上三項（與 CI 相同的檢查）
 npm run data          # 依序執行所有擷取腳本（有快取就用快取）
 npm run data:refresh  # 忽略快取，全部重新下載
 npm run data:gaia     # 只處理 Gaia DR3 近鄰星補充層（有快取就用快取；--force 可重查）
+npm run data:constellations # 更新本機／離線的在軌衛星快照（正式網站由 Netlify 排程更新）
 npm run verify        # 擷取後確認型別、軌道與資料完整性
 ```
 
@@ -63,7 +65,7 @@ npm run verify        # 擷取後確認型別、軌道與資料完整性
 
 ## 技術棧
 
-React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.187、@react-three/fiber 9、@react-three/drei 10、zustand 5、Tailwind CSS 4、Vite 8。
+React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.187、@react-three/fiber 9、@react-three/drei 10、satellite.js 6（SGP4）、zustand 5、Tailwind CSS 4、Vite 8。
 
 ## 架構：如何處理超過 15 個數量級的尺度
 
@@ -94,7 +96,7 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 ## 資料來源
 
 所有天文資料都由 `scripts/` 下的腳本從公開來源擷取並整理，沒有任何數值是憑記憶填寫的。
-**擷取日期：2026-11-14；Gaia DR3 原型：2026-12-29**（每個檔案的確切時間、網址與 SHA-256 記錄在 `data/sources.json`）。
+**擷取日期：2026-11-14；Gaia DR3 與在軌衛星快照：2026-12-29**（每個檔案的確切時間、網址與 SHA-256 記錄在 `data/sources.json`）。
 
 | 資料 | 來源 | 腳本 |
 |---|---|---|
@@ -119,12 +121,14 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 | 自轉軸、本初子午線（含週期項） | IAU WGCCRE 自轉模型，經 NAIF `pck00011.tpc` | `fetch-textures.mjs` |
 | 人造探測器軌跡 | JPL Horizons 向量星曆（與 NASA Eyes on the Solar System 同樣來自 JPL 的探測器星曆） | `fetch-spacecraft.mjs` |
 | 探測器中文名、發射日期、營運機構、COSPAR 編號 | Wikidata（CC0），以發射日期與 Horizons 星曆起點相差 3 日內比對條目 | `fetch-spacecraft.mjs` |
+| 在軌衛星目錄（active） | CelesTrak GP，`GROUP=active`、`FORMAT=json`（原始資料源自 USSF 18th Space Defense Squadron；使用須遵守 CelesTrak 使用政策）<br>https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=json | Netlify 排程 `refresh-constellations.mts`；本機快照 `fetch-constellations-snapshot.mjs` |
 
 無法取得的資料列在 [DATA_GAPS.md](DATA_GAPS.md)，介面上顯示為「無資料」。
 
 ### 授權
 
 - NASA/JPL 的資料為公開資料。
+- 在軌衛星目錄來自 CelesTrak GP（`GROUP=active`；原始資料源自 USSF 18th Space Defense Squadron）。CelesTrak 資料可免費使用，但下載須遵守其使用政策：GP 資料每天只更新 2–3 次、每個更新週期只允許下載一次；本專案以每 4 小時低頻排程抓取，遇到 HTTP 403 不重試，只保留上一份成功資料。
 - `public/data/stars/stars.*` 衍生自 HYG Database v4.4（astronexus），依 **CC BY-SA 4.0** 釋出；再散布時需標示出處並以相同條款分享。
 - `public/data/stars/gaia.*` 衍生自 ESA Gaia DR3（`gaiadr3.gaia_source_lite`），credit **ESA/Gaia/DPAC**，依 **CC BY-SA 3.0 IGO** 釋出；再散布時需標示出處並以相同條款分享。完整查詢、選取條件與近似方法記錄在 `public/data/stars/gaia.json`。
 - `public/textures/` 內的表面影像衍生自 NASA、USGS、Hubble 的公開影像。巨行星貼圖衍生自 Hubble OPAL 地圖，依 **CC BY 4.0** 釋出（標示：NASA, ESA, A.A. Simon, M.H. Wong）；OPAL 要求的致謝：
@@ -186,13 +190,22 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
   - `netlify/functions/satellites.mts`（`/.netlify/functions/satellites`）：把最新資料提供給網站；還沒有資料時（剛部署）就地向 Horizons 取一次。
   - 網站載入地球衛星時取得這份資料，接在內建資料後面並延長星曆範圍；取不到時（本機開發、函式或 Horizons 暫時失敗）沿用內建資料。資訊面板會顯示最近一次自動更新的時間。
   - 兩個函式共用 `netlify/lib/satellite-refresh.ts`。排程只在正式部署上執行；Netlify 介面的 Functions 頁可看紀錄或按 Run now 手動執行。
-  - 全部約一萬顆在軌衛星（Starlink 等）不在 NASA/JPL 資料內，未收錄。
+  - NASA/JPL Horizons 只涵蓋上列 11 顆；其他約 1.7 萬顆運作中的在軌衛星（Starlink 等）另由 CelesTrak active 目錄提供，見下方「在軌衛星」。
 
 - 軌跡平常存日心座標；探測器進入某行星 1.5 倍希爾半徑內就改存「相對該行星」的座標（離開 2 倍時改回），顯示時加上本專案的行星位置，所以飛掠與環繞軌道會和畫面上的行星對齊。行星附近的最近點另外以數分鐘的步長補取樣。
 - 取樣點以三次 Hermite（位置＋速度）內插，精簡到「在每個原始取樣點的重建誤差不超過到中心距離的 0.02%（至少 1 km）」為止；畫線時也沿 Hermite 曲線細分，不是直線連接取樣點。
 - 畫面：在日心段時畫出完整軌跡（過去較亮、未來較暗；飛掠段換算到當時行星所在位置）；長期環繞行星時（朱諾號、韋伯望遠鏡、卡西尼號的土星期間）另外以行星為中心畫出前 120 日、後 40 日的軌道。Horizons 範圍外的時間不顯示。
 - 資訊面板的「在 NASA Eyes 檢視」以 Eyes 官方支援的內嵌方式開啟該探測器頁（ID 取自 Eyes 網頁程式的實體清單），並帶入本頁目前的模擬時間；開啟時本頁暫停 3D 繪製。
 - 下方「人造探測器」按鈕打開選單：總開關、逐一勾選要顯示的探測器（全選／全不選），以及軌跡顯示方式。預設為「僅選取的」：平常只顯示標記與名稱，點選或飛往某個探測器時才畫出它的軌跡，避免十幾條軌跡纏在一起；也可改成「全部」。這些偏好記在瀏覽器裡。從搜尋或導覽飛往被隱藏的探測器時會自動重新顯示它。
+
+**在軌衛星（CelesTrak active）**：與上面 24 個具名探測器分開的點雲圖層，收錄 CelesTrak GP `GROUP=active`（OMM JSON）中正在運作的衛星，約 1.7 萬顆（2026-12-29 快照：Starlink 11,149、OneWeb 683、Kuiper 451、千帆 275、國網 288，其餘 4,172；數字隨目錄變動）。只含 active 衛星，不含碎片、已除役物體與火箭殘骸。
+
+- **即時位置**：前端以 `satellite.js` 的 SGP4 對每顆衛星的 TLE 平均根數即時推算（約 8–12 Hz 更新），把 TEME ECI 座標以黃赤交角轉成黃道座標並當作 ICRF；誤差在視覺尺度可忽略，但不是星曆級精度。衛星以地球位置為中心，只按分組上色，不登錄個別名稱、搜尋或資訊面板。
+- **時間範圍**：只顯示距各衛星 TLE 曆元 ±14 日內的資料；模擬時間移到更遠時該批衛星會隱藏，不會用舊 TLE 外推數年。目前的 active 目錄約 17,013 顆在 ±14 日內。
+- **Netlify 自動更新**：`netlify/functions/refresh-constellations.mts` 每 4 小時（UTC 的 :17）向 CelesTrak 抓一次 `GROUP=active`，驗證完整後存入 Netlify Blobs 的 `constellations` 儲存區（key `active`）；`netlify/functions/constellations.mts`（`/.netlify/functions/constellations`）提供資料，第一次尚無 Blobs 資料時會即時抓一次。CelesTrak 每個 GP 更新週期只允許一次下載，重複要求會回 HTTP 403；函式把 403 視為「本週期尚無新資料」，保留上一份成功目錄且不重試。網路／5xx／格式錯誤或有效衛星少於 10,000 顆時也保留上一份（網路與 5xx 會讓排程記錄失敗）。排程只在正式部署執行；Netlify Functions 頁可看紀錄或手動 Run now。
+- **本機／離線 fallback**：`public/data/constellations/active.json` 是已提交的精簡快照（約 2.4 MB）；前端先試 Netlify 函式，取不到才讀這個檔。它由 `npm run data:constellations` 從公開鏡像 `LatidudeMaps/satellite-data-processor` 的 CelesTrak active 群組產生（`meta.snapshot` 記錄鏡像來源、URL 與 SHA-256，`upstreamFetchedAt` 是鏡像的 CelesTrak 擷取時間）；可能較舊，正式網站以 Netlify 函式為準。
+- **格式**：`active.json` 頂層為 `{version, meta, satellites}`；`satellites` 每列 13 欄：`OBJECT_NAME, NORAD_CAT_ID, EPOCH, MEAN_MOTION, ECCENTRICITY, INCLINATION, RA_OF_ASC_NODE, ARG_OF_PERICENTER, MEAN_ANOMALY, BSTAR, MEAN_MOTION_DOT, MEAN_MOTION_DDOT, categoryIndex`。`meta` 含分組計數與曆元範圍；`npm run check:data` 會核對筆數、分組、NORAD 唯一性、數值範圍與曆元範圍。
+- **操作**：下方「在軌衛星」按鈕可開關圖層、查看各分組數量並勾選要顯示的星座；預設在靠近地球（地球在畫面上夠大）時自動載入，也可直接開啟選單載入。預設顯示 Starlink、OneWeb、Kuiper、千帆、國網與其他分組。
 
 **常數**：天文單位取自 Horizons 輸出；黃赤交角取自 JPL approx_pos 頁；光年與秒差距由 IAU 定義計算（`app/lib/constants.ts`）。
 
@@ -218,6 +231,7 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 - **軌道與缺漏**：必要數值為有限數、半長軸為正、`0 ≤ e < 1`、週期與平均運動合理；太陽系 16 項、衛星 222 項因來源沒有資料而留 `null` 的欄位，與 `missing` 清單雙向一致，不能漏報，也不能把有值的欄位列成缺漏。
 - **二進位資料**：小天體（12,000＋8,332 筆、每筆 7 欄 Float32）、恆星（11,389 筆、每筆 5 欄 Float32）與探測器軌跡／軌道根數的長度、欄位範圍、時間單調性及非有限值；索引的計數、排序與統計值由二進位資料重算核對；深空軌跡區塊緊密排滿檔案且不重疊。
 - **Gaia 補充層（原型）**：25,649 顆、`gaia.bin` 長度等於 count×5×4；每顆的座標非零、距離落在 24.98–50 pc，`absG` 與 BP−RP 有限且範圍合理，並與 `gaia.json` 的 ranges 重算相符；查詢、選取條件、座標／距離／亮度／顏色方法與 `scripts/lib/gaia.mjs` 一致，`retrievedAt` 與查詢 URL 對應 `sources.json` 的 Gaia 原始紀錄。
+- **在軌衛星**：`public/data/constellations/active.json` 的 schema、至少 10,000 顆、六個分組計數總和、NORAD 編號唯一、各欄有限數與軌道根數合理範圍、曆元範圍重算一致；靜態快照必須標明鏡像來源、URL 與 SHA-256，且與 `sources.json` 的鏡像紀錄一致。實際的 CelesTrak 排程抓取結果也會先經過同一個 core 驗證。
 - **貼圖與自轉**：貼圖檔都存在、非空，JPEG／PNG 實際尺寸等於 `textures.json`，參照與檔案集合一一對應；每個有貼圖的天體都有自轉模型，週期項長度正確。
 - **來源紀錄**：`data/sources.json` 的網址、擷取時間、bytes 與 SHA-256 格式；387 個已提交的 Horizons 快照與 `validate/` 條目一一對應，大小與 SHA-256 相符。`data/raw` 不進版控，因此 CI 不重新雜湊那些原始下載檔（驗證用快照本身已提供可重現的雜湊檢查）。
 
@@ -229,7 +243,7 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 |---|---|---|
 | TypeScript 型別檢查 | `npm run typecheck` | 先由 React Router 產生路由型別，再執行 `tsc`（`strict`、`noEmit`） |
 | 軌道驗證（JPL Horizons 快照） | `npm run validate` | 以已提交的快照比對行星、矮行星、抽樣衛星、自轉模型與 24 個人造探測器；完全離線，不呼叫 JPL API |
-| 資料完整性檢查 | `npm run check:data` | 核對核心 JSON、衛星／HYG／Gaia 恆星／小天體／探測器二進位檔、貼圖尺寸、來源紀錄與快照雜湊 |
+| 資料完整性檢查 | `npm run check:data` | 核對核心 JSON、衛星／HYG／Gaia 恆星／小天體／探測器二進位檔、在軌衛星目錄、貼圖尺寸、來源紀錄與快照雜湊 |
 
 - 工作流程使用 Ubuntu runner 與 Node.js 24.20.0（與本機開發版本一致；專案最低需求為 22.22）。型別與軌道 job 以 `npm ci` 依 `package-lock.json` 安裝相依套件；資料完整性 job 只使用 Node 內建模組，不需要安裝。
 - 軌道驗證的參考星曆固定在儲存庫內，因此 CI 不依賴 JPL Horizons 的網路可用性或速率限制。更新資料或軌道模型時，請在本機執行 `npm run verify` 後再提交。
@@ -240,7 +254,7 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 
 網址：https://cosmic-zoom.netlify.app 。Netlify 專案已連結 GitHub，推送到 `main` 分支就會自動建置與部署。
 
-`netlify.toml` 已設定好：build 指令 `npm run build`、發布目錄 `build/client`、SPA fallback 重導向（所有路徑回傳 `index.html`）。建置時不會重新擷取天文資料（資料檔已提交在儲存庫內）；要更新資料請在本機執行 `npm run data`，確認後提交推送。近地衛星的軌道根數另由 Netlify 排程函式每日自動更新（見上方「環繞地球的人造衛星」）。
+`netlify.toml` 已設定好：build 指令 `npm run build`、發布目錄 `build/client`、SPA fallback 重導向（所有路徑回傳 `index.html`）。建置時不會重新擷取天文資料（資料檔已提交在儲存庫內）；要更新資料請在本機執行 `npm run data`，確認後提交推送。近地衛星的軌道根數另由 Netlify 排程函式每日自動更新（見上方「環繞地球的人造衛星」）；約 1.7 萬顆在軌衛星由 `refresh-constellations` 每 4 小時向 CelesTrak 更新、存於 Netlify Blobs（見上方「在軌衛星」）。兩個排程都在正式部署上執行。
 
 ## 已知限制
 
@@ -250,6 +264,8 @@ React Router 8（framework 模式，`ssr: false`）、TypeScript 7、three.js 0.
 - 效能主要在開發機與瀏覽器的手機尺寸模擬下測試，實體手機只做過少量測試。
 - 恆星是以 float32 存放的點，所以飛往恆星時最近只能拉到約 0.02 光年。
 - Gaia DR3 近鄰星原型只收 25–50 pc、G ≥ 8 的高品質視差子集（25,649 顆）；亮星與 25 pc 內已知距離的恆星仍由 HYG 提供，Gaia 不重複收錄；50 pc 以外與 G < 8 的 Gaia 星尚未收錄。原型尚未加入自行運動動畫、消光修正、Bailer-Jones 距離或 LOD；BP−RP 配色與 G 波段亮度是顯示近似，不是精確測光。
+- 在軌衛星用 SGP4 與 TLE 平均根數在瀏覽器即時推算，不是精密星曆；TLE 老化、TEME／ICRF 近似、UTC 當 TDB 與 SGP4 誤差都會反映在位置上。只顯示距 TLE 曆元 ±14 日內的衛星，模擬時間拉遠時會隱藏。
+- 在軌衛星只收 CelesTrak `GROUP=active`（約 1.7 萬顆），不含太空碎片、已除役物體與火箭殘骸；沒有個別衛星的名稱標籤、搜尋或資訊面板，只以分組點雲呈現。CelesTrak 實際每天只更新 GP 2–3 次，排程每 4 小時嘗試；沒有新資料時（HTTP 403）沿用上一份目錄，因此資料時間可能比現在早數小時。本機靜態快照更可能較舊，正式網站由 Netlify 函式提供即時目錄；若函式尚未部署或 CelesTrak 暫時失敗，會 fallback 到已提交快照。
 
 ## 專案結構
 
@@ -261,6 +277,7 @@ app/
   scene/           3D 場景：分層渲染、各圖層、標籤
   ui/              介面：搜尋、資訊面板、側邊欄、時間控制
 public/data/       按需載入的資料（衛星、小天體、恆星）
+netlify/           Netlify Functions：近地衛星與在軌衛星的排程更新、Blobs 提供端點
 scripts/           資料擷取、驗證與完整性檢查腳本
 data/sources.json  每個來源檔的網址、擷取時間、雜湊
 data/validation/   已提交的 JPL Horizons 驗證參考快照

@@ -5,6 +5,7 @@ import { CRAFT_GROUPS, crafts } from "~/lib/spacecraft";
 import { engine } from "~/lib/engine";
 import { formatDistance, formatJd, formatJdShort, scaleBar } from "~/lib/format";
 import { SPEEDS, useUI } from "~/lib/store";
+import { ConstellationPicker } from "./ConstellationPicker";
 
 /** 以固定頻率讀取引擎狀態（引擎每幀變動，不直接驅動 React）。 */
 export function useEngineSample<T>(read: () => T, ms = 120): T {
@@ -119,6 +120,7 @@ export function ModeToggle() {
       </div>
       {!enlarged && <div className="max-w-44 px-1 pb-0.5 text-[11px] leading-tight text-slate-400">真實比例下，行星與衛星遠看時小到看不見，需拉近才會出現。</div>}
       <CraftPicker />
+      <ConstellationPicker />
     </div>
   );
 }

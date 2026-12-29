@@ -28,6 +28,13 @@ import {
   GAIA_SOURCE,
   gaiaTapUrl,
 } from "./lib/gaia.mjs";
+import {
+  CONSTELLATION_SNAPSHOT_KEY,
+  CONSTELLATION_SNAPSHOT_URL,
+  CONSTELLATION_SNAPSHOT_VIA,
+  CONSTELLATION_SOURCE_URL,
+  validateConstellationPayload,
+} from "../netlify/lib/constellations-core.js";
 
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -1567,6 +1574,45 @@ section("Gaia 近鄰星 public/data/stars/gaia.bin、gaia.json", () => {
   if (badColor === 0) {
     near(meta.ranges.bpRp?.[0], minBp, `${metaRel}.ranges.bpRp[0] 與二進位資料重算的最小 BP−RP`, 0.01);
     near(meta.ranges.bpRp?.[1], maxBp, `${metaRel}.ranges.bpRp[1] 與二進位資料重算的最大 BP−RP`, 0.01);
+  }
+});
+
+// ───────────────────────────── 在軌衛星（CelesTrak active）─────────────────────────────
+
+section("在軌衛星 public/data/constellations/active.json", () => {
+  const rel = "public/data/constellations/active.json";
+  const dirRel = "public/data/constellations";
+  const files = directoryFiles(dirRel);
+  if (files) sameFileSet(`${dirRel} 的檔案`, files, ["active.json"]);
+  const payload = loadJson(rel);
+  if (!plainObject(payload, rel)) return;
+  const schemaErrors = validateConstellationPayload(payload);
+  ok(schemaErrors.length === 0, `${rel} 未通過在軌衛星 schema／一致性檢查（共 ${schemaErrors.length} 項，詳見下方）`);
+  for (const e of schemaErrors) fail(`${rel}：${e}`);
+  const meta = payload.meta;
+  if (!plainObject(meta, `${rel}.meta`)) return;
+  ok(meta.sourceUrl === CONSTELLATION_SOURCE_URL, `${rel}.meta.sourceUrl 與 CelesTrak active GP 查詢不一致`);
+
+  // 靜態檔是沒有 Netlify Function 時的 fallback；必須明示它是從哪個公開鏡像取得，且與
+  // data/sources.json 的鏡像快取紀錄相符（不能把過期或不明來源的目錄當成 CelesTrak 直抓）。
+  if (!plainObject(meta.snapshot, `${rel}.meta.snapshot`)) {
+    fail(`${rel}.meta.snapshot 必須標明靜態快照的鏡像來源、URL 與 SHA-256`);
+  } else {
+    ok(meta.snapshot.via === CONSTELLATION_SNAPSHOT_VIA, `${rel}.meta.snapshot.via 應為 ${fmt(CONSTELLATION_SNAPSHOT_VIA)}（實際 ${fmt(meta.snapshot.via)}）`);
+    ok(meta.snapshot.url === CONSTELLATION_SNAPSHOT_URL, `${rel}.meta.snapshot.url 與 scripts/fetch-constellations-snapshot.mjs 的鏡像 URL 不一致`);
+    if (sources) {
+      const rec = sources[CONSTELLATION_SNAPSHOT_KEY];
+      ok(Object.prototype.hasOwnProperty.call(sources, CONSTELLATION_SNAPSHOT_KEY), `data/sources.json 缺少在軌衛星鏡像快照紀錄 ${fmt(CONSTELLATION_SNAPSHOT_KEY)}`);
+      if (rec) {
+        ok(rec.url === meta.snapshot.url, `sources["${CONSTELLATION_SNAPSHOT_KEY}"].url 與 ${rel}.meta.snapshot.url 不一致`);
+        ok(rec.sha256 === meta.snapshot.sha256, `${rel}.meta.snapshot.sha256 與 sources["${CONSTELLATION_SNAPSHOT_KEY}"].sha256 不一致`);
+      }
+    }
+  }
+  // 重要的外部來源字串：SGP4 與 Netlify 排程的行為寫在 metadata 之外，這裡只確認快照聲明
+  // 的原始資料時間不晚於快照產生時間，避免把未來時間或亂填的時間當成資料時間。
+  if (plainObject(meta, `${rel}.meta`) && typeof meta.fetchedAt === "string" && typeof meta.upstreamFetchedAt === "string") {
+    ok(Date.parse(meta.upstreamFetchedAt) <= Date.parse(meta.fetchedAt) + 24 * 3600 * 1000, `${rel}.meta.upstreamFetchedAt 晚於 fetchedAt 超過 24 小時`);
   }
 });
 

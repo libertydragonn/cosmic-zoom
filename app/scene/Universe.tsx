@@ -10,6 +10,7 @@ import { engine } from "~/lib/engine";
 import { loadMoonSystem, moonSystems } from "~/lib/moons";
 import { useUI } from "~/lib/store";
 import { BodiesLayer } from "./BodiesLayer";
+import { ConstellationLayer } from "./ConstellationLayer";
 import { GalaxyLayer } from "./GalaxyLayer";
 import { OrbitsLayer } from "./OrbitsLayer";
 import { SmallBodiesLayer } from "./SmallBodiesLayer";
@@ -113,6 +114,7 @@ function Stage() {
         <BodiesLayer />
         <OrbitsLayer kinds={["moon"]} unitKm={1} />
         <SpacecraftLayer />
+        <ConstellationLayer />
       </scene>
     </>
   );

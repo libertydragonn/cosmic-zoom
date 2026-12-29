@@ -9,6 +9,7 @@
     "data": "node scripts/fetch-solar-system.mjs && node scripts/fetch-moons.mjs && node scripts/fetch-smallbodies.mjs && node scripts/fetch-stars.mjs && node scripts/fetch-gaia-stars.mjs && node scripts/fetch-textures.mjs && node scripts/fetch-spacecraft.mjs && node scripts/report-gaps.mjs",
     "data:refresh": "node scripts/fetch-solar-system.mjs --force && node scripts/fetch-moons.mjs --force && node scripts/fetch-smallbodies.mjs --force && node scripts/fetch-stars.mjs --force && node scripts/fetch-gaia-stars.mjs --force && node scripts/fetch-textures.mjs --force && node scripts/fetch-spacecraft.mjs --force && node scripts/report-gaps.mjs",
     "data:gaia": "node scripts/fetch-gaia-stars.mjs",
+    "data:constellations": "node scripts/fetch-constellations-snapshot.mjs",
     "validate": "node scripts/validate-orbits.mjs --moons && node scripts/validate-rotation.mjs && node scripts/validate-spacecraft.mjs",
     "check:data": "node scripts/check-data.mjs",
     "verify": "npm run typecheck && npm run validate && npm run check:data",
@@ -23,6 +24,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.1",
+    "satellite.js": "^6.0.2",
     "three": "^0.187.0",
     "zustand": "^5.1.0"
   },

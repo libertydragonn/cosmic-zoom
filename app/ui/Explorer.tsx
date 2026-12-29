@@ -22,6 +22,7 @@ function Notices() {
     datasets.spacecraft === "error" ? "探測器" : null,
     datasets.satellites === "error" ? "地球衛星" : null,
     datasets.smallbodies === "error" ? "小天體" : null,
+    datasets.constellations === "error" ? "在軌衛星" : null,
     Object.values(moonSystems).includes("error") ? "衛星" : null,
   ].filter(Boolean);
   const loading = datasets.stars === "loading" || datasets.smallbodies === "loading" || datasets.spacecraft === "loading" || datasets.satellites === "loading" || Object.values(moonSystems).includes("loading");

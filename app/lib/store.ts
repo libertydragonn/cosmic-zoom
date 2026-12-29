@@ -1,6 +1,7 @@
 // UI 狀態（zustand）。每幀變動的數值在 engine 裡，這裡只放會觸發 React 重繪的狀態。
 import { create } from "zustand";
 import { getEntity } from "./bodies";
+import { CONSTELLATION_GROUP_IDS, type ConstellationCatalog, loadConstellations } from "./constellations";
 import { engine, jdFromDate } from "./engine";
 import { loadMoonSystem, moonNameIndex } from "./moons";
 import { type CraftGroup, craftLoaded, getCraft, loadSpacecraft, updateSpacecraft } from "./spacecraft";
@@ -8,6 +9,9 @@ import { type CraftGroup, craftLoaded, getCraft, loadSpacecraft, updateSpacecraf
 const SHOW_CRAFT_KEY = "astro.showSpacecraft";
 const HIDDEN_CRAFT_KEY = "astro.hiddenCraft";
 const TRAIL_MODE_KEY = "astro.craftTrails";
+const SHOW_CONSTELLATIONS_KEY = "astro.showConstellations";
+const HIDDEN_CONSTELLATIONS_KEY = "astro.hiddenConstellationGroups";
+const CONSTELLATION_GROUP_ID_SET = new Set<string>(CONSTELLATION_GROUP_IDS);
 
 /** 讀取偏好設定；無法存取（私密模式等）時回傳 null。 */
 function readPref(key: string): string | null {
@@ -32,6 +36,18 @@ function initialHiddenCraft(): string[] {
   try {
     const v = JSON.parse(readPref(HIDDEN_CRAFT_KEY) ?? "[]");
     return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function initialShowConstellations(): boolean {
+  const v = readPref(SHOW_CONSTELLATIONS_KEY);
+  return v == null ? true : v === "1";
+}
+function initialHiddenConstellationGroups(): string[] {
+  try {
+    const v = JSON.parse(readPref(HIDDEN_CONSTELLATIONS_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && CONSTELLATION_GROUP_ID_SET.has(x)) : [];
   } catch {
     return [];
   }
@@ -72,6 +88,12 @@ interface UIState {
   trailMode: TrailMode;
   /** 正在以 NASA Eyes 檢視的探測器 id。 */
   eyesCraftId: string | null;
+  /** 在軌衛星星表（執行期資料，不持久化；約 1.7 萬顆，不進 crafts／Entity 清單）。 */
+  constellationCatalog: ConstellationCatalog | null;
+  /** 是否顯示在軌衛星點雲。 */
+  showConstellations: boolean;
+  /** 使用者取消勾選、不顯示的在軌衛星分組 id（starlink、oneweb…）。 */
+  hiddenConstellationGroups: string[];
 
   select: (id: string | null) => void;
   flyTo: (id: string, logDist?: number) => void;
@@ -88,11 +110,45 @@ interface UIState {
   setHiddenCraft: (ids: string[]) => void;
   setTrailMode: (m: TrailMode) => void;
   openEyes: (id: string | null) => void;
+  setShowConstellations: (v: boolean) => void;
+  setConstellationGroupVisible: (id: string, visible: boolean) => void;
+  setHiddenConstellationGroups: (ids: string[]) => void;
 }
 
 /** 下載探測器資料：deep 記在 datasets.spacecraft、earth（地球衛星）記在 datasets.satellites。 */
 export function ensureSpacecraft(group: CraftGroup = "deep"): Promise<void> {
   return loadSpacecraft(group, (s) => useUI.getState().setDataset(group === "deep" ? "spacecraft" : "satellites", s));
+}
+
+/** 同時寫入星表與 datasets.constellations，避免出現「已就緒但沒有資料」的中間狀態。 */
+function setConstellationState(state: LoadState, catalog: ConstellationCatalog | null): void {
+  useUI.setState((prev) => ({ constellationCatalog: catalog, datasets: { ...prev.datasets, constellations: state } }));
+}
+
+/**
+ * 下載在軌衛星星表（約 2–3 MB、17,018 顆）。第一次成功後星表留在記憶體，之後直接回傳；
+ * 失敗時清空星表與載入快取，下次呼叫（HUD 重試、再次靠近地球）可重新下載。
+ * 狀態記在 datasets.constellations，不影響既有探測器／恆星狀態，也不列入全局載入中提示。
+ */
+export function ensureConstellations(): Promise<ConstellationCatalog> {
+  const existing = useUI.getState().constellationCatalog;
+  if (existing) {
+    if (useUI.getState().datasets.constellations !== "ready") setConstellationState("ready", existing);
+    return Promise.resolve(existing);
+  }
+  return loadConstellations((state) => {
+    // ready 與星表一起寫入（見下方 then），這裡只處理 loading／error
+    if (state !== "ready") setConstellationState(state, null);
+  }).then(
+    (catalog) => {
+      setConstellationState("ready", catalog);
+      return catalog;
+    },
+    (err: unknown) => {
+      setConstellationState("error", null);
+      throw err;
+    },
+  );
 }
 
 function applyRate(speedIndex: number, reverse: boolean) {
@@ -113,6 +169,9 @@ export const useUI = create<UIState>((set, get) => ({
   hiddenCraft: initialHiddenCraft(),
   trailMode: readPref(TRAIL_MODE_KEY) === "all" ? "all" : "selected",
   eyesCraftId: null,
+  constellationCatalog: null,
+  showConstellations: initialShowConstellations(),
+  hiddenConstellationGroups: initialHiddenConstellationGroups(),
 
   select: (id) => set({ selectedId: id }),
   flyTo: (id, logDist) => {
@@ -189,6 +248,29 @@ export const useUI = create<UIState>((set, get) => ({
     set({ trailMode: m });
   },
   openEyes: (id) => set({ eyesCraftId: id }),
+  setShowConstellations: (v) => {
+    writePref(SHOW_CONSTELLATIONS_KEY, v ? "1" : "0");
+    set({ showConstellations: v });
+  },
+  setConstellationGroupVisible: (id, visible) => {
+    if (!CONSTELLATION_GROUP_ID_SET.has(id)) return;
+    const hidden = get().hiddenConstellationGroups;
+    if (visible) {
+      if (!hidden.includes(id)) return;
+      get().setHiddenConstellationGroups(hidden.filter((x) => x !== id));
+    } else {
+      if (hidden.includes(id)) return;
+      get().setHiddenConstellationGroups([...hidden, id]);
+    }
+  },
+  setHiddenConstellationGroups: (ids) => {
+    // 只接受已知分組、去重；內容相同時不重繪
+    const hidden = [...new Set(ids.filter((id) => CONSTELLATION_GROUP_ID_SET.has(id)))];
+    const cur = get().hiddenConstellationGroups;
+    if (hidden.length === cur.length && hidden.every((x) => cur.includes(x))) return;
+    writePref(HIDDEN_CONSTELLATIONS_KEY, JSON.stringify(hidden));
+    set({ hiddenConstellationGroups: hidden });
+  },
 }));
 
 // 預設顯示時，頁面載入後就下載軌跡

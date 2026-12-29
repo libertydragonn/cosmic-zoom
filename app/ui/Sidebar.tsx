@@ -202,7 +202,8 @@ export function Sidebar() {
       <p className="border-t border-white/10 px-3 py-2 text-[11px] leading-snug text-slate-500">
         資料來源：NASA/JPL（Solar System Dynamics、Horizons、Small-Body Database）、HYG Database v4.4（CC BY-SA 4.0）、Gaia DR3（ESA/Gaia/DPAC；CC BY-SA 3.0 IGO）、Wikidata。表面影像：USGS
         Astrogeology、NASA/JPL-Caltech/Space Science Institute（Cassini）、Hubble OPAL（NASA, ESA, A.A. Simon, M.H. Wong；CC BY 4.0）、PDS Rings Node（Voyager 2
-        土星環剖面）；自轉模型：IAU／NAIF；探測器軌跡：JPL Horizons。奧爾特雲與銀河系結構為示意模型。
+        土星環剖面）；自轉模型：IAU／NAIF；探測器軌跡：JPL Horizons；在軌衛星：CelesTrak GP（group active，SGP4 推算）。奧爾特雲與銀河系結構為示意模型。
+        <span className="mt-1 block text-slate-400">在軌衛星於 HUD 控制，不列入左側清單。</span>
       </p>
     </nav>
   );
